@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control de Producción</title>
+  <style>
+    :root{
+      --bg:#eaf4ff;
+      --ink:#0f172a;
+      --ok:#c7f9cc;
+      --mid:#ffe8a3;
+      --low:#ffd2d2;
+      --card:#ffffff;
+      --border:#dbe6ff;
+    }
+    *{ box-sizing: border-box; }
+    body{
+      margin:0;
+      padding:32px;
+      background:var(--bg);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, Helvetica, sans-serif;
+      color:var(--ink);
+      display:grid;
+      place-items:start;
+    }
+    h1{
+      margin:0 0 12px;
+      letter-spacing:.2px;
+    }
+    .wrap{
+      width:min(760px, 100%);
+      background:linear-gradient(180deg, #ffffff, #f7fbff 40%, #ffffff);
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:20px 18px;
+      box-shadow:0 8px 24px rgba(2,32,71,.06);
+    }
+    .hint{
+      font-size:.96rem;
+      opacity:.85;
+      margin:0 0 10px;
+    }
+    .head{
+      margin:10px 0 8px;
+      font-weight:600;
+    }
+    .tag{
+      display:inline-block;
+      font-size:.8rem;
+      padding:2px 8px;
+      border-radius:999px;
+      border:1px solid #cbd5e1;
+      margin-left:8px;
+    }
+    table{
+      width:100%;
+      border-collapse: collapse;
+      margin-top:12px;
+    }
+    th, td{
+      text-align:left;
+      padding:8px 12px;
+      border-bottom:1px solid #dbe6ff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    th{
+      background: #f0f4ff;
+    }
+    .lvl-bajo{ background: var(--low); }
+    .lvl-aceptable{ background: var(--mid); }
+    .lvl-excelente{ background: var(--ok); }
+    .footer{
+      margin-top:12px;
+      font-size:.95rem;
+      opacity:.9;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Control de Producción</h1>
+    <p class="hint">Responde las preguntas en pantalla y verás tu resumen aquí. Si te equivocas en un número, no pasa nada: puedes volver a intentarlo. 🙂</p>
+
+    <div id="contenedor"></div>
+
+    <div class="footer">
+      Rendimiento: &lt; 50 = bajo · 50–100 = aceptable · &gt; 100 = excelente.  
+      ¡Gracias por registrar la producción de hoy! 🙌
+    </div>
+  </div>
+
+  <script>
+    (function main() {
+      const formatCOP = new Intl.NumberFormat("es-CO");
+      const $ = (sel) => document.querySelector(sel);
+      const mount = $("#contenedor");
+
+      const nombreOperario = prompt("👋 ¿Cómo se llama el operario? (Ej.: Juan Pérez)");
+      if (nombreOperario === null) return renderError("Operación cancelada.");
+
+      const diasProduccion = [];
+
+      while (true) {
+        // Elegir producto por cada día
+        const opcionProducto = (prompt([
+          "Selecciona el producto para este día:",
+          "1) Componente A",
+          "2) Componente B",
+          "3) Componente C"
+        ].join("\n")) || "").trim();
+
+        if (!["1","2","3"].includes(opcionProducto)) {
+          alert("Opción de producto no válida. Intenta de nuevo.");
+          continue;
+        }
+
+        const piezas = parseInt(prompt("📦 ¿Cuántas piezas produjo hoy? (número entero ≥ 0)"), 10);
+        if (!Number.isFinite(piezas) || piezas < 0) {
+          alert("Número inválido. Intenta de nuevo.");
+          continue;
+        }
+
+        let nombreProducto = "", costoUnitario = 0;
+        switch(opcionProducto){
+          case "1": nombreProducto="Componente A"; costoUnitario=5000; break;
+          case "2": nombreProducto="Componente B"; costoUnitario=7000; break;
+          case "3": nombreProducto="Componente C"; costoUnitario=10000; break;
+        }
+
+        diasProduccion.push({producto:nombreProducto, piezas, costoUnitario});
+
+        if (!confirm("¿Registrar otro día?")) break;
+      }
+
+      if (diasProduccion.length === 0) return renderError("No se registraron días de producción.");
+
+      // Calcular totales
+      const totalPiezas = diasProduccion.reduce((acc, d) => acc + d.piezas, 0);
+      const totalCosto = diasProduccion.reduce((acc, d) => acc + d.piezas*d.costoUnitario, 0);
+      const rendimiento = clasificar(totalPiezas);
+      const claseColor = {bajo:"lvl-bajo",aceptable:"lvl-aceptable",excelente:"lvl-excelente"}[rendimiento];
+
+      // Crear tabla profesional
+      const titulo = document.createElement("div");
+      titulo.className = "head";
+      titulo.innerHTML = `Resumen <span class="tag">${diasProduccion[0].producto}</span>`;
+
+      const tabla = document.createElement("table");
+      tabla.className = claseColor;
+      const thead = document.createElement("thead");
+      thead.innerHTML = `<tr>
+        <th>Día</th><th>Producto</th><th>Piezas</th><th>Costo Unitario</th><th>Subtotal</th>
+      </tr>`;
+      tabla.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      diasProduccion.forEach((d,i)=>{
+        const fila = document.createElement("tr");
+        fila.innerHTML = `
+          <td>${i+1}</td>
+          <td>${d.producto}</td>
+          <td>${d.piezas}</td>
+          <td>${formatCOP.format(d.costoUnitario)}</td>
+          <td>${formatCOP.format(d.piezas*d.costoUnitario)}</td>
+        `;
+        tbody.appendChild(fila);
+      });
+
+      // Totales
+      const filaTotal = document.createElement("tr");
+      filaTotal.innerHTML = `
+        <td colspan="2"><strong>Total</strong></td>
+        <td><strong>${totalPiezas}</strong></td>
+        <td></td>
+        <td><strong>${formatCOP.format(totalCosto)}</strong></td>
+      `;
+      tbody.appendChild(filaTotal);
+
+      tabla.appendChild(tbody);
+
+      // Rendimiento
+      const rendDiv = document.createElement("div");
+      rendDiv.style.marginTop="12px";
+      rendDiv.style.fontWeight="600";
+      rendDiv.textContent = `Rendimiento: ${rendimiento}`;
+
+      mount.replaceChildren(titulo, tabla, rendDiv);
+
+      function clasificar(total){
+        if(total<50) return "bajo";
+        if(total<=100) return "aceptable";
+        return "excelente";
+      }
+
+      function renderError(msg){
+        const box = document.createElement("div");
+        box.className="salida lvl-bajo";
+        box.textContent="Error: "+msg;
+        mount.replaceChildren(box);
+      }
+
+    })();
+  </script>
+</body>
+</html>
